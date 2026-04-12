@@ -352,7 +352,10 @@ export function handleServerControlRequest(
           response: {
             subtype: 'error',
             request_id: request.request_id,
-            error: verdict.error,
+            error:
+              'error' in verdict
+                ? verdict.error
+                : 'set_permission_mode was rejected',
           },
         }
       }
@@ -396,22 +399,14 @@ export function handleServerControlRequest(
  * Build a minimal `SDKResultSuccess` message for session archival.
  * The server needs this event before a WS close to trigger archival.
  */
-export function makeResultMessage(sessionId: string): SDKResultSuccess {
+export function makeResultMessage(_sessionId: string): SDKResultSuccess {
   return {
     type: 'result',
     subtype: 'success',
-    duration_ms: 0,
-    duration_api_ms: 0,
-    is_error: false,
-    num_turns: 0,
-    result: '',
-    stop_reason: null,
-    total_cost_usd: 0,
-    usage: { ...EMPTY_USAGE },
-    modelUsage: {},
-    permission_denials: [],
-    session_id: sessionId,
-    uuid: randomUUID(),
+    result: {
+      usage: { ...EMPTY_USAGE },
+      uuid: randomUUID(),
+    },
   }
 }
 

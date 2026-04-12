@@ -263,6 +263,23 @@ export const SettingsSchema = lazySchema(() =>
         .string()
         .optional()
         .describe('Path to a script that outputs authentication values'),
+      llmProvider: z
+        .object({
+          baseUrl: z
+            .string()
+            .url()
+            .describe(
+              'Base URL of a user-configured Anthropic-compatible LLM provider',
+            ),
+          apiKey: z
+            .string()
+            .min(1)
+            .describe('API key used for the custom LLM provider'),
+        })
+        .optional()
+        .describe(
+          'Custom Anthropic-compatible LLM provider configuration sourced from settings.json',
+        ),
       awsCredentialExport: z
         .string()
         .optional()

@@ -1,0 +1,5 @@
+# Bun configuration for Claude Code
+
+# Preload global initialization
+[run]
+preload = ["./global-init.ts"]

@@ -1,0 +1,62 @@
+# Dependencies
+node_modules/
+
+# Build output
+dist/
+*.js
+*.js.map
+*.d.ts
+!types/**/*.d.ts
+
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Environment
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+coverage/
+
+# Temporary files
+tmp/
+temp/
+*.tmp
+
+# Bun
+bun.lockb
+
+# Claude Code specific
+.claude/
+
+# motor-code ignored files
+.traecli
+.coco/commands/mc*
+**/.traecli
+**/.coco/commands/mc*
+.motor-code/**/(rules|skills|commands)
+.motor-code/**/(rules|skills|commands)/**
+**/.motor-code/**/(rules|skills|commands)
+**/.motor-code/**/(rules|skills|commands)/**
+!.motor-code/plugins/**/mc.plugin.json
+!.motor-code/plugins/**/.mcp.json
+!**/.motor-code/plugins/**/mc.plugin.json
+!**/.motor-code/plugins/**/.mcp.json
+!.motor-code/plugins/@mc/knowledge
+!.motor-code/plugins/@mc/knowledge/**
+!**/.motor-code/plugins/@mc/knowledge
+!**/.motor-code/plugins/@mc/knowledge/**
+.motor-code/temp
+**/.motor-code/temp

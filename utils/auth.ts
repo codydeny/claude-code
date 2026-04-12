@@ -10,7 +10,10 @@ import {
   logEvent,
 } from 'src/services/analytics/index.js'
 import { getModelStrings } from 'src/utils/model/modelStrings.js'
-import { getAPIProvider } from 'src/utils/model/providers.js'
+import {
+  getAPIProvider,
+  getCustomLLMProviderConfig,
+} from 'src/utils/model/providers.js'
 import {
   getIsNonInteractiveSession,
   preferThirdPartyAuthentication,
@@ -131,7 +134,9 @@ export function isAnthropicAuthEnabled(): boolean {
     skipRetrievingKeyFromApiKeyHelper: true,
   })
   const hasExternalApiKey =
-    apiKeySource === 'ANTHROPIC_API_KEY' || apiKeySource === 'apiKeyHelper'
+    apiKeySource === 'ANTHROPIC_API_KEY' ||
+    apiKeySource === 'apiKeyHelper' ||
+    apiKeySource === 'customLLMProvider'
 
   // Disable Anthropic auth if:
   // 1. Using 3rd party services (Bedrock/Vertex/Foundry)
@@ -208,6 +213,7 @@ export function getAuthTokenSource() {
 export type ApiKeySource =
   | 'ANTHROPIC_API_KEY'
   | 'apiKeyHelper'
+  | 'customLLMProvider'
   | '/login managed key'
   | 'none'
 
@@ -233,6 +239,10 @@ export function getAnthropicApiKeyWithSource(
   // the --settings flag. Never touches keychain, config file, or approval
   // lists. 3P (Bedrock/Vertex/Foundry) uses provider creds, not this path.
   if (isBareMode()) {
+    const customProvider = getCustomLLMProviderConfig()
+    if (customProvider) {
+      return { key: customProvider.apiKey, source: 'customLLMProvider' }
+    }
     if (process.env.ANTHROPIC_API_KEY) {
       return { key: process.env.ANTHROPIC_API_KEY, source: 'ANTHROPIC_API_KEY' }
     }
@@ -252,6 +262,7 @@ export function getAnthropicApiKeyWithSource(
   const apiKeyEnv = isRunningOnHomespace()
     ? undefined
     : process.env.ANTHROPIC_API_KEY
+  const customProvider = getCustomLLMProviderConfig()
 
   // Always check for direct environment variable when the user ran claude --print.
   // This is useful for CI, etc.
@@ -259,6 +270,13 @@ export function getAnthropicApiKeyWithSource(
     return {
       key: apiKeyEnv,
       source: 'ANTHROPIC_API_KEY',
+    }
+  }
+
+  if (customProvider) {
+    return {
+      key: customProvider.apiKey,
+      source: 'customLLMProvider',
     }
   }
 
@@ -1920,7 +1938,9 @@ export type OrgValidationResult =
  * Fails closed: if `forceLoginOrgUUID` is set and we cannot determine the
  * token's org (network error, missing profile data), validation fails.
  */
-export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
+export async function validateForceLoginOrg(
+  accessTokenOverride?: string,
+): Promise<OrgValidationResult> {
   // `claude ssh` remote: real auth lives on the local machine and is injected
   // by the proxy. The placeholder token can't be validated against the profile
   // endpoint. The local side already ran this check before establishing the session.
@@ -1938,13 +1958,17 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
     return { valid: true }
   }
 
-  // Ensure the access token is fresh before hitting the profile endpoint.
-  // No-op for env-var tokens (refreshToken is null).
-  await checkAndRefreshOAuthTokenIfNeeded()
+  let accessToken = accessTokenOverride
+  if (!accessToken) {
+    // Ensure the access token is fresh before hitting the profile endpoint.
+    // No-op for env-var tokens (refreshToken is null).
+    await checkAndRefreshOAuthTokenIfNeeded()
 
-  const tokens = getClaudeAIOAuthTokens()
-  if (!tokens) {
-    return { valid: true }
+    const tokens = getClaudeAIOAuthTokens()
+    if (!tokens) {
+      return { valid: true }
+    }
+    accessToken = tokens.accessToken
   }
 
   // Always fetch the authoritative org UUID from the profile endpoint.
@@ -1955,7 +1979,7 @@ export async function validateForceLoginOrg(): Promise<OrgValidationResult> {
     source === 'CLAUDE_CODE_OAUTH_TOKEN' ||
     source === 'CLAUDE_CODE_OAUTH_TOKEN_FILE_DESCRIPTOR'
 
-  const profile = await getOauthProfileFromOauthToken(tokens.accessToken)
+  const profile = await getOauthProfileFromOauthToken(accessToken)
   if (!profile) {
     // Fail closed — we can't verify the org
     return {

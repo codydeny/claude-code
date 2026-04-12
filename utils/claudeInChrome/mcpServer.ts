@@ -1,9 +1,4 @@
-import {
-  type ClaudeForChromeContext,
-  createClaudeForChromeMcpServer,
-  type Logger,
-  type PermissionMode,
-} from '@ant/claude-for-chrome-mcp'
+import ClaudeForChromeMCP from '@ant/claude-for-chrome-mcp'
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import { format } from 'util'
 import { shutdownDatadog } from '../../services/analytics/datadog.js'
@@ -33,11 +28,77 @@ const SAFE_BRIDGE_STRING_KEYS = new Set([
   'tool_name',
 ])
 
+type PermissionMode = 'ask' | 'skip_all_permission_checks' | 'follow_a_plan'
+
 const PERMISSION_MODES: readonly PermissionMode[] = [
   'ask',
   'skip_all_permission_checks',
   'follow_a_plan',
 ]
+
+type Logger = {
+  silly(message: string, ...args: unknown[]): void
+  debug(message: string, ...args: unknown[]): void
+  info(message: string, ...args: unknown[]): void
+  warn(message: string, ...args: unknown[]): void
+  error(message: string, ...args: unknown[]): void
+}
+
+type ClaudeForChromeContext = {
+  serverName: string
+  logger: Logger
+  socketPath: string
+  getSocketPaths: typeof getAllSocketPaths
+  clientTypeId: string
+  onAuthenticationError: () => void
+  onToolCallDisconnected: () => string
+  onExtensionPaired: (deviceId: string, name: string) => void
+  getPersistedDeviceId: () => string | undefined
+  bridgeConfig?: {
+    url: string
+    getUserId: () => Promise<string | undefined>
+    getOAuthToken: () => Promise<string>
+    devUserId?: string
+  }
+  initialPermissionMode?: PermissionMode
+  callAnthropicMessages?: (req: {
+    model: string
+    max_tokens: number
+    system: string
+    messages: Parameters<typeof sideQuery>[0]['messages']
+    stop_sequences?: string[]
+    signal?: AbortSignal
+  }) => Promise<{
+    content: Array<{ type: 'text'; text: string }>
+    stop_reason: string | null
+    usage?: { input_tokens: number; output_tokens: number }
+  }>
+  trackEvent: (
+    eventName: string,
+    metadata?: Record<string, string | number | boolean | undefined>,
+  ) => void
+}
+
+type ClaudeForChromeMcpServer = {
+  connect(transport: StdioServerTransport): Promise<void>
+}
+
+function createClaudeForChromeMcpServer(
+  _context: ClaudeForChromeContext,
+): ClaudeForChromeMcpServer {
+  return {
+    async connect(_transport: StdioServerTransport): Promise<void> {
+      if (
+        typeof ClaudeForChromeMCP === 'object' &&
+        ClaudeForChromeMCP &&
+        'start' in ClaudeForChromeMCP &&
+        typeof ClaudeForChromeMCP.start === 'function'
+      ) {
+        await ClaudeForChromeMCP.start()
+      }
+    },
+  }
+}
 
 function isPermissionMode(raw: string): raw is PermissionMode {
   return PERMISSION_MODES.some(m => m === raw)

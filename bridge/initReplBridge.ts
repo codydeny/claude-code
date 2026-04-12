@@ -476,10 +476,10 @@ export async function initReplBridge(
   let workerType: BridgeWorkerType = 'claude_code'
   if (feature('KAIROS')) {
     /* eslint-disable @typescript-eslint/no-require-imports */
-    const { isAssistantMode } =
+    const { isAssistantEnabled } =
       require('../assistant/index.js') as typeof import('../assistant/index.js')
     /* eslint-enable @typescript-eslint/no-require-imports */
-    if (isAssistantMode()) {
+    if (isAssistantEnabled()) {
       workerType = 'claude_code_assistant'
     }
   }

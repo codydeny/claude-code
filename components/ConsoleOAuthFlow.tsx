@@ -232,11 +232,11 @@ export function ConsoleOAuthFlow({
           token: result.accessToken
         });
       } else {
-        await installOAuthTokens(result);
-        const orgResult = await validateForceLoginOrg();
-        if (!orgResult.valid) {
+        const orgResult = await validateForceLoginOrg(result.accessToken);
+        if (orgResult.valid === false) {
           throw new Error(orgResult.message);
         }
+        await installOAuthTokens(result);
         setOAuthStatus({
           state: 'success'
         });

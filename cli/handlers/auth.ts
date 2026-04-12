@@ -36,6 +36,7 @@ import { isRunningOnHomespace } from '../../utils/envUtils.js'
 import { errorMessage } from '../../utils/errors.js'
 import { logError } from '../../utils/log.js'
 import { getAPIProvider } from '../../utils/model/providers.js'
+import { isCustomLLMProviderConfigured } from '../../utils/model/providers.js'
 import { getInitialSettings } from '../../utils/settings/settings.js'
 import { jsonStringify } from '../../utils/slowOperations.js'
 import {
@@ -120,6 +121,13 @@ export async function authLogin({
   console?: boolean
   claudeai?: boolean
 }): Promise<void> {
+  if (isCustomLLMProviderConfigured()) {
+    process.stderr.write(
+      'Login is disabled because settings.json contains llmProvider. Remove that configuration to re-enable Anthropic OAuth login.\n',
+    )
+    process.exit(1)
+  }
+
   if (useConsole && claudeai) {
     process.stderr.write(
       'Error: --console and --claudeai cannot be used together.\n',
@@ -155,13 +163,14 @@ export async function authLogin({
       logEvent('tengu_login_from_refresh_token', {})
 
       const tokens = await refreshOAuthToken(envRefreshToken, { scopes })
-      await installOAuthTokens(tokens)
-
-      const orgResult = await validateForceLoginOrg()
-      if (!orgResult.valid) {
-        process.stderr.write(orgResult.message + '\n')
+      const orgResult = await validateForceLoginOrg(tokens.accessToken)
+      if (orgResult.valid === false) {
+        const { message } = orgResult
+        process.stderr.write(message + '\n')
         process.exit(1)
       }
+
+      await installOAuthTokens(tokens)
 
       // Mark onboarding complete — interactive paths handle this via
       // the Onboarding component, but the env var path skips it.
@@ -205,13 +214,14 @@ export async function authLogin({
       },
     )
 
-    await installOAuthTokens(result)
-
-    const orgResult = await validateForceLoginOrg()
-    if (!orgResult.valid) {
-      process.stderr.write(orgResult.message + '\n')
+    const orgResult = await validateForceLoginOrg(result.accessToken)
+    if (orgResult.valid === false) {
+      const { message } = orgResult
+      process.stderr.write(message + '\n')
       process.exit(1)
     }
+
+    await installOAuthTokens(result)
 
     logEvent('tengu_oauth_success', { loginWithClaudeAi })
 
@@ -251,6 +261,8 @@ export async function authStatus(opts: {
     authMethod = 'claude.ai'
   } else if (authTokenSource === 'apiKeyHelper') {
     authMethod = 'api_key_helper'
+  } else if (apiKeySource === 'customLLMProvider') {
+    authMethod = 'custom_llm_provider'
   } else if (authTokenSource !== 'none') {
     authMethod = 'oauth_token'
   } else if (apiKeySource === 'ANTHROPIC_API_KEY' || hasApiKeyEnvVar) {
@@ -287,7 +299,9 @@ export async function authStatus(opts: {
     }
     if (!loggedIn) {
       process.stdout.write(
-        'Not logged in. Run claude auth login to authenticate.\n',
+        isCustomLLMProviderConfigured()
+          ? 'No active LLM provider credentials found. Check settings.json llmProvider.\n'
+          : 'Not logged in. Run claude auth login to authenticate.\n',
       )
     }
   } else {

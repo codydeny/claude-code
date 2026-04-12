@@ -7,6 +7,7 @@ import {
   SAFE_ENV_VARS,
 } from './managedEnvConstants.js'
 import { clearMTLSCache } from './mtls.js'
+import { getCustomLLMProviderConfig } from './model/providers.js'
 import { clearProxyCache, configureGlobalAgents } from './proxy.js'
 import { isSettingSourceEnabled } from './settings/constants.js'
 import {
@@ -88,6 +89,13 @@ function filterSettingsEnv(
   return withoutCcdSpawnEnvKeys(
     withoutHostManagedProviderVars(withoutSSHTunnelVars(env)),
   )
+}
+
+function applyCustomLLMProviderBaseUrl(): void {
+  const customProvider = getCustomLLMProviderConfig()
+  if (customProvider?.baseUrl) {
+    process.env.ANTHROPIC_BASE_URL = customProvider.baseUrl
+  }
 }
 
 /**
@@ -175,6 +183,8 @@ export function applySafeConfigEnvironmentVariables(): void {
       process.env[key] = value
     }
   }
+
+  applyCustomLLMProviderBaseUrl()
 }
 
 /**
@@ -188,6 +198,8 @@ export function applyConfigEnvironmentVariables(): void {
   Object.assign(process.env, filterSettingsEnv(getGlobalConfig().env))
 
   Object.assign(process.env, filterSettingsEnv(getSettings_DEPRECATED()?.env))
+
+  applyCustomLLMProviderBaseUrl()
 
   // Clear caches so agents are rebuilt with the new env vars
   clearCACertsCache()

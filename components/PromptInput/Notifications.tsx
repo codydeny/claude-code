@@ -20,6 +20,7 @@ import { getApiKeyHelperElapsedMs, getConfiguredApiKeyHelper, getSubscriptionTyp
 import type { AutoUpdaterResult } from '../../utils/autoUpdater.js';
 import { getExternalEditor } from '../../utils/editor.js';
 import { isEnvTruthy } from '../../utils/envUtils.js';
+import { isCustomLLMProviderConfigured } from '../../utils/model/providers.js';
 import { formatDuration } from '../../utils/format.js';
 import { setEnvHookNotifier } from '../../utils/hooks/fileChangedWatcher.js';
 import { toIDEDisplayName } from '../../utils/ide.js';
@@ -305,7 +306,7 @@ function NotificationContent({
         </Box>}
       {(apiKeyStatus === 'invalid' || apiKeyStatus === 'missing') && <Box>
           <Text color="error" wrap="truncate">
-            {isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) ? 'Authentication error · Try again' : 'Not logged in · Run /login'}
+            {isEnvTruthy(process.env.CLAUDE_CODE_REMOTE) ? 'Authentication error · Try again' : isCustomLLMProviderConfigured() ? 'Provider authentication missing · Check settings.json llmProvider' : 'Not logged in · Run /login'}
           </Text>
         </Box>}
       {debug && <Box>

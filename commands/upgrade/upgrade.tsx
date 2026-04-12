@@ -5,9 +5,14 @@ import type { LocalJSXCommandOnDone } from '../../types/command.js';
 import { getClaudeAIOAuthTokens, isClaudeAISubscriber } from '../../utils/auth.js';
 import { openBrowser } from '../../utils/browser.js';
 import { logError } from '../../utils/log.js';
+import { isCustomLLMProviderConfigured } from '../../utils/model/providers.js';
 import { Login } from '../login/login.js';
 export async function call(onDone: LocalJSXCommandOnDone, context: LocalJSXCommandContext): Promise<React.ReactNode | null> {
   try {
+    if (isCustomLLMProviderConfigured()) {
+      setTimeout(onDone, 0, 'Upgrade is unavailable while settings.json uses llmProvider. Remove that configuration to use Claude subscription upgrade flows.');
+      return null;
+    }
     // Check if user is already on the highest Max plan (20x)
     if (isClaudeAISubscriber()) {
       const tokens = getClaudeAIOAuthTokens();
@@ -25,7 +30,7 @@ export async function call(onDone: LocalJSXCommandOnDone, context: LocalJSXComma
     }
     const url = 'https://claude.ai/upgrade/max';
     await openBrowser(url);
-    return <Login startingMessage={'Starting new login following /upgrade. Exit with Ctrl-C to use existing account.'} onDone={success => {
+    return <Login startingMessage={'Starting new login following /upgrade. Exit with Ctrl-C to use existing account.'} onDone={(success: boolean) => {
       context.onChangeAPIKey();
       onDone(success ? 'Login successful' : 'Login interrupted');
     }} />;
